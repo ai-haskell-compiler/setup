@@ -1,0 +1,61 @@
+name: Set up aihc
+description: Install the aihc Haskell compiler and add it to the PATH.
+author: ai-haskell-compiler
+branding:
+  icon: code
+  color: purple
+
+inputs:
+  aihc-version:
+    description: >-
+      The aihc release to install, for example "1.0.0".
+      The value "latest" installs the latest release.
+    required: false
+    default: latest
+  cache:
+    description: >-
+      If "true", keep the aihc cache directory between runs with actions/cache.
+      The cache directory has the build store, the core libraries, and the
+      Hackage sources.
+    required: false
+    default: "false"
+  cache-dependency-path:
+    description: >-
+      The glob patterns of the files that give the cache key, one pattern on
+      each line. A change in these files makes a new cache entry.
+    required: false
+    default: |
+      **/*.cabal
+      **/cabal.project
+      **/aihc.lock
+
+outputs:
+  aihc-version:
+    description: The version of the installed aihc, for example "1.0.0".
+    value: ${{ steps.install.outputs.aihc-version }}
+  aihc-path:
+    description: The absolute path of the aihc executable.
+    value: ${{ steps.install.outputs.aihc-path }}
+  cache-hit:
+    description: >-
+      "true" if the cache key matched exactly. Empty if the cache input is not
+      "true".
+    value: ${{ steps.cache.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        INPUT_AIHC_VERSION: ${{ inputs.aihc-version }}
+      run: '"$GITHUB_ACTION_PATH/install.sh"'
+
+    - if: inputs.cache == 'true'
+      id: cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      with:
+        path: ${{ steps.install.outputs.cache-dir }}
+        key: aihc-${{ runner.os }}-${{ runner.arch }}-${{ steps.install.outputs.aihc-version }}-${{ hashFiles(inputs.cache-dependency-path) }}
+        restore-keys: |
+          aihc-${{ runner.os }}-${{ runner.arch }}-${{ steps.install.outputs.aihc-version }}-
